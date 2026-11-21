@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_face_name">WingMon</string>
+    <string name="slot_theme">Theme and clocks</string>
+    <string name="slot_next_task">Next task</string>
+    <string name="slot_play">Play / pause</string>
+    <string name="slot_now_playing">Now playing</string>
+    <string name="slot_switch">Switch player</string>
+    <string name="slot_event">Next event</string>
+    <string name="slot_claude">Claude status</string>
+</resources>
