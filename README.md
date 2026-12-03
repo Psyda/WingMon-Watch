@@ -60,8 +60,10 @@ that port.
 | Pill at the bottom | Switch which player the watch follows |
 | Anything else | Sync now |
 
-While the watch is awake it checks with the PC about once a minute and redraws only when something
-changed. A tap syncs straight away.
+While the screen is on, the watch keeps one request open with the PC, which answers the moment
+something changes, so a new theme or a paused song shows within a second. With the screen off it
+sends nothing, and catches up as soon as it wakes. A check about once a minute is the safety net,
+and a tap syncs straight away.
 
 Moving a song between PC and phone needs Spotify linked in WingMon; see [WingMon's README](https://github.com/Psyda/WingMon#spotify-hand-off).
 

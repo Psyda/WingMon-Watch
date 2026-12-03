@@ -158,6 +158,11 @@ object WatchRepository {
 
     private val fetchLock = Mutex()
 
+    /** Whether the most recent attempt to reach the PC failed (as opposed to "nothing new"). */
+    @Volatile
+    var lastSyncFailed = false
+        private set
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** The last snapshot received, however old; null if the PC has never been reached. */
@@ -202,9 +207,11 @@ object WatchRepository {
                 edit.putString(KEY_JSON, json).putString(KEY_REV, reply.getString("rev")).putBoolean(KEY_GUESSED, false)
             }
             edit.apply()
+            lastSyncFailed = false
             changed
         } catch (e: Exception) {
             Log.w(TAG, "Sync failed: $e")
+            lastSyncFailed = true
             false // keep showing the last good data
         }
     }
@@ -229,6 +236,8 @@ object WatchRepository {
      * Checks the PC about once a minute for as long as the watch is awake, and
      * redraws the face when something changed. The alarm does not wake the watch:
      * while it sleeps nothing is sent, and the check runs as soon as it wakes.
+     * This is the safety net; while the screen is on, [LiveLine] is what keeps
+     * the face current to the second, and each of these checks restarts it.
      */
     fun keepInSync(context: Context) {
         val intent = Intent(context, ActionReceiver::class.java).setAction(ActionReceiver.TICK)
@@ -264,11 +273,21 @@ object WatchRepository {
         prefs(context).edit().putString(KEY_PLAYER, players[(index + 1) % players.size].id).apply()
     }
 
-    suspend fun togglePlayback(context: Context, playerId: String): Boolean = try {
-        call(context, JSONObject().put("op", "media.toggle").put("player", playerId)).optBoolean("ok")
-    } catch (e: Exception) {
-        Log.w(TAG, "Play/pause failed: $e")
-        false
+    /**
+     * Presses play/pause on the PC. A press that got no answer is sent once more:
+     * the first try after the watch wakes is the one most likely to be lost
+     * (Wi-Fi still coming up). Each try is a request of its own, and the first
+     * never arrived, so the PC cannot end up acting twice.
+     */
+    suspend fun togglePlayback(context: Context, playerId: String): Boolean {
+        repeat(2) { attempt ->
+            try {
+                return call(context, JSONObject().put("op", "media.toggle").put("player", playerId)).optBoolean("ok")
+            } catch (e: Exception) {
+                Log.w(TAG, "Play/pause failed (try ${attempt + 1}): $e")
+            }
+        }
+        return false
     }
 
     /**

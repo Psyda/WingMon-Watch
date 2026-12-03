@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Handles taps on the face's cards, and the once-a-minute sync check. */
+/** Handles taps on the face's cards, the once-a-minute sync check, and the links of the [LiveLine]. */
 class ActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -18,16 +18,19 @@ class ActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 when (intent.action) {
+                    FOLLOW -> LiveLine.follow(app)
                     // Quiet check: only touch the face when the PC has something new.
-                    TICK -> if (WatchRepository.sync(app, force = true)) WatchRepository.updateFace(app)
+                    TICK -> refresh(app)
                     TOGGLE -> toggle(app)
                     SWITCH -> {
                         WatchRepository.cached(app)?.let { WatchRepository.switchPlayer(app, it) }
                         WatchRepository.updateFace(app)
-                        follow(app)
+                        refresh(app)
                     }
-                    else -> follow(app)
+                    else -> refresh(app)
                 }
+                // Whatever brought us here, the watch is in use: stay on the line with the PC.
+                if (intent.action != FOLLOW) LiveLine.start(app)
             } finally {
                 pending.finish()
             }
@@ -60,10 +63,9 @@ class ActionReceiver : BroadcastReceiver() {
         }
     }
 
-    /** Sync now, then stay on the line a few seconds for whatever changes next. */
-    private suspend fun follow(app: Context) {
+    /** Sync now, and redraw the face if the PC had something new. */
+    private suspend fun refresh(app: Context) {
         if (WatchRepository.sync(app, force = true)) WatchRepository.updateFace(app)
-        if (WatchRepository.sync(app, waitSeconds = 4)) WatchRepository.updateFace(app)
     }
 
     companion object {
@@ -71,6 +73,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val TOGGLE = "dev.wingmon.data.TOGGLE"
         const val SWITCH = "dev.wingmon.data.SWITCH"
         const val TICK = "dev.wingmon.data.TICK"
+        const val FOLLOW = "dev.wingmon.data.FOLLOW"
 
         private val toggling = AtomicBoolean(false)
 

@@ -59,6 +59,7 @@ abstract class SnapshotComplicationService : SuspendingComplicationDataSourceSer
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         WatchRepository.keepInSync(this)
+        LiveLine.start(this) // the face is being drawn, so the watch is in use
         return build(WatchRepository.current(this))
     }
 
